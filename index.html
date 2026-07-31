@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Misión Bit: Informática 7°</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap');
+        
+        :root {
+            --bit-main: #6366f1;
+            --bit-bg: #fdfbf7;
+            --bit-accent: #10b981;
+        }
+
+        body {
+            font-family: 'Fredoka', sans-serif;
+            background-color: var(--bit-bg);
+            color: #1e293b;
+            touch-action: manipulation;
+        }
+
+        /* Bit Character - CSS Only */
+        .bit-body {
+            width: 100px;
+            height: 85px;
+            background: white;
+            border: 4px solid #1e293b;
+            border-radius: 24px;
+            position: relative;
+            box-shadow: 0 8px 0 #cbd5e1;
+            transition: all 0.3s ease;
+        }
+
+        .bit-eye {
+            width: 10px;
+            height: 10px;
+            background: #1e293b;
+            border-radius: 50%;
+            position: absolute;
+            top: 30px;
+            animation: blink 4s infinite;
+        }
+
+        .eye-l { left: 25px; }
+        .eye-r { right: 25px; }
+
+        .bit-mouth {
+            width: 30px;
+            height: 8px;
+            border-bottom: 4px solid #1e293b;
+            border-radius: 0 0 15px 15px;
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+        }
+
+        .tired .bit-eye { transform: scaleY(0.2); }
+        .happy .bit-mouth { height: 15px; border-radius: 0 0 30px 30px; }
+
+        @keyframes blink { 0%, 90%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+
+        /* Breathing Animation */
+        .breath-circle {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.1);
+            border: 4px solid var(--bit-main);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: transform 4s linear;
+        }
+
+        .breath-expanding { transform: scale(1.6); background: rgba(99, 102, 241, 0.3); }
+        .breath-holding { transform: scale(1.6); background: rgba(16, 185, 129, 0.3); border-color: var(--bit-accent); }
+
+        .chart-container { position: relative; width: 100%; max-width: 400px; height: 300px; margin: auto; }
+
+        .key-btn {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-bottom: 4px solid #94a3b8;
+            transition: all 0.1s;
+            font-size: 10px;
+            height: 40px;
+            border-radius: 8px;
+        }
+
+        .guide-key { border-color: #6366f1; color: #4f46e5; font-weight: bold; border-bottom-color: #4f46e5; }
+        
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Navbar Superior -->
+    <header class="bg-white/90 backdrop-blur-sm sticky top-0 z-50 border-b px-4 py-3 flex justify-between items-center shadow-sm">
+        <div class="flex items-center gap-2">
+            <div id="mini-bit" class="scale-[0.35] -m-8">
+                <div class="bit-body"><div class="bit-eye eye-l"></div><div class="bit-eye eye-r"></div><div class="bit-mouth"></div></div>
+            </div>
+            <span class="font-bold text-indigo-600 uppercase tracking-widest text-sm">Misión Bit</span>
+        </div>
+        <div id="pixel-bar" class="flex gap-1 bg-slate-100 p-1.5 rounded-xl">
+            <!-- Pixels added by JS -->
+        </div>
+    </header>
+
+    <!-- Contenido Dinámico -->
+    <main id="app-viewport" class="flex-grow p-5 md:max-w-xl md:mx-auto w-full pb-24">
+        <!-- Views load here -->
+    </main>
+
+    <!-- Navegación Inferior -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white border-t p-2 flex justify-around items-center shadow-2xl z-50">
+        <button onclick="app.nav('home')" class="flex flex-col items-center p-2 rounded-xl active:bg-indigo-50">
+            <span class="text-2xl">🏠</span>
+            <span class="text-[9px] font-bold uppercase text-slate-400">Inicio</span>
+        </button>
+        <button onclick="app.nav('learn')" class="flex flex-col items-center p-2 rounded-xl active:bg-indigo-50">
+            <span class="text-2xl">🧪</span>
+            <span class="text-[9px] font-bold uppercase text-slate-400">Laboratorio</span>
+        </button>
+        <button onclick="app.nav('quiz')" class="flex flex-col items-center p-2 rounded-xl active:bg-indigo-50">
+            <span class="text-2xl">🎯</span>
+            <span class="text-[9px] font-bold uppercase text-slate-400">Misión</span>
+        </button>
+        <button onclick="app.nav('report')" class="flex flex-col items-center p-2 rounded-xl active:bg-indigo-50">
+            <span class="text-2xl">💾</span>
+            <span class="text-[9px] font-bold uppercase text-slate-400">Reporte</span>
+        </button>
+    </nav>
+
+    <script>
+        const app = {
+            state: {
+                name: localStorage.getItem('bit_name') || '',
+                energy: 'bien',
+                pixels: parseInt(localStorage.getItem('bit_pixels') || '0'),
+                score: parseInt(localStorage.getItem('bit_score') || '0'),
+                attempts: parseInt(localStorage.getItem('bit_attempts') || '0'),
+                completed: JSON.parse(localStorage.getItem('bit_done') || '[]')
+            },
+
+            init() {
+                this.updatePixels();
+                if (!this.state.name) this.nav('welcome');
+                else this.nav('home');
+            },
+
+            save() {
+                localStorage.setItem('bit_name', this.state.name);
+                localStorage.setItem('bit_pixels', this.state.pixels);
+                localStorage.setItem('bit_score', this.state.score);
+                localStorage.setItem('bit_attempts', this.state.attempts);
+                localStorage.setItem('bit_done', JSON.stringify(this.state.completed));
+                this.updatePixels();
+            },
+
+            updatePixels() {
+                const bar = document.getElementById('pixel-bar');
+                if (!bar) return;
+                bar.innerHTML = '';
+                for (let i = 0; i < 10; i++) {
+                    const p = document.createElement('div');
+                    p.className = `w-3.5 h-3.5 rounded-sm transition-all duration-500 ${i < this.state.pixels ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]' : 'bg-slate-300'}`;
+                    bar.appendChild(p);
+                }
+            },
+
+            addPixel() {
+                if (this.state.pixels < 10) {
+                    this.state.pixels++;
+                    this.save();
+                }
+            },
+
+            nav(view) {
+                const vp = document.getElementById('app-viewport');
+                vp.innerHTML = '';
+                this.views[view](vp);
+                window.scrollTo(0, 0);
+            },
+
+            views: {
+                welcome: (vp) => {
+                    vp.innerHTML = `
+                        <div class="text-center space-y-8 pt-10 fade-in">
+                            <div class="flex justify-center">
+                                <div class="bit-body"><div class="bit-eye eye-l"></div><div class="bit-eye eye-r"></div><div class="bit-mouth"></div></div>
+                            </div>
+                            <div class="space-y-2">
+                                <h1 class="text-3xl font-bold text-slate-800">¡Hola! Soy Bit</h1>
+                                <p class="text-slate-500">¿Cómo quieres que te llame en esta misión?</p>
+                            </div>
+                            <input id="userName" type="text" class="w-full p-4 rounded-2xl border-2 border-slate-100 text-center text-xl outline-none focus:border-indigo-400" placeholder="Tu nombre aquí...">
+                            <button onclick="app.actions.start()" class="w-full bg-indigo-600 text-white p-5 rounded-2xl font-bold shadow-lg shadow-indigo-200">ENTRAR A LA MISIÓN</button>
+                        </div>
+                    `;
+                },
+
+                home: (vp) => {
+                    const isTired = app.state.energy === 'cansado';
+                    vp.innerHTML = `
+                        <div class="space-y-6 fade-in">
+                            <div class="bg-white p-6 rounded-[2rem] shadow-sm border flex items-center gap-4">
+                                <div class="scale-50 -m-8 ${isTired ? 'tired' : 'happy'}">
+                                    <div class="bit-body"><div class="bit-eye eye-l"></div><div class="bit-eye eye-r"></div><div class="bit-mouth"></div></div>
+                                </div>
+                                <div>
+                                    <h2 class="text-xl font-bold">¡Hola, ${app.state.name}!</h2>
+                                    <p class="text-xs text-slate-400 uppercase font-bold tracking-wider">${isTired ? 'Vamos con calma' : '¡A por todo hoy!'}</p>
+                                </div>
+                            </div>
+
+                            <section class="bg-indigo-600 p-6 rounded-[2rem] text-white">
+                                <h3 class="font-bold mb-4 opacity-90 italic text-sm">¿Cómo está tu batería en este momento?</h3>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <button onclick="app.actions.setEnergy('cansado')" class="p-4 rounded-2xl bg-white/10 border-2 ${isTired ? 'border-white' : 'border-transparent'} text-xs font-bold">🪫 Agotado</button>
+                                    <button onclick="app.actions.setEnergy('bien')" class="p-4 rounded-2xl bg-white/10 border-2 ${!isTired ? 'border-white' : 'border-transparent'} text-xs font-bold">🔋 Con Energía</button>
+                                </div>
+                            </section>
+
+                            <div id="home-action"></div>
+                        </div>
+                    `;
+                    app.actions.renderHomeAction();
+                },
+
+                learn: (vp) => {
+                    vp.innerHTML = `
+                        <div class="space-y-6 fade-in">
+                            <div class="border-l-4 border-indigo-500 pl-4">
+                                <h2 class="text-2xl font-bold text-slate-800">Laboratorios</h2>
+                                <p class="text-xs text-slate-400 uppercase font-bold tracking-tighter">Explora para ganar píxeles</p>
+                            </div>
+
+                            <div class="bg-white p-6 rounded-[2rem] shadow-sm border border-slate-100 space-y-4">
+                                <div class="flex justify-between items-center">
+                                    <h3 class="font-bold text-indigo-600 text-sm">Lab 1: ¿Toco o No Toco?</h3>
+                                    <span class="text-[10px] bg-indigo-50 px-2 py-1 rounded-full text-indigo-500 font-bold">HW vs SW</span>
+                                </div>
+                                <div id="hw-game" class="grid gap-2"></div>
+                            </div>
+
+                            <div class="bg-indigo-50 p-6 rounded-[2rem] border border-indigo-100 space-y-4">
+                                <h3 class="font-bold text-slate-800 text-sm text-center">Lab 2: Fila Guía Táctil</h3>
+                                <div class="grid grid-cols-10 gap-1 bg-white p-2 rounded-xl shadow-inner overflow-hidden">
+                                    ${['Q','W','E','R','T','Y','U','I','O','P','A','S','D','F','G','H','J','K','L','Ñ'].map(l => 
+                                        `<button onclick="app.actions.testKey('${l}')" class="key-btn ${['A','S','D','F','J','K','L','Ñ'].includes(l) ? 'guide-key' : ''}">${l}</button>`
+                                    ).join('')}
+                                </div>
+                                <div id="key-info" class="h-10 text-center text-xs font-bold text-indigo-600 italic flex items-center justify-center">Toca las teclas azules</div>
+                            </div>
+                        </div>
+                    `;
+                    app.actions.initHwLab();
+                },
+
+                quiz: (vp) => {
+                    if (app.state.pixels < 4) {
+                        vp.innerHTML = `
+                            <div class="text-center py-20 space-y-6 fade-in">
+                                <div class="text-6xl">🔒</div>
+                                <h2 class="text-xl font-bold">Misión Bloqueada</h2>
+                                <p class="text-sm text-slate-500 px-10 italic">"Bit dice que necesitas al menos 4 píxeles de energía para la evaluación final."</p>
+                                <button onclick="app.nav('learn')" class="bg-indigo-600 text-white px-8 py-3 rounded-full font-bold shadow-lg">Ir a Laboratorios</button>
+                            </div>
+                        `;
+                        return;
+                    }
+                    vp.innerHTML = `
+                        <div class="space-y-6 fade-in">
+                            <div class="bg-slate-900 text-white p-8 rounded-[2rem]">
+                                <h2 class="text-2xl font-bold text-emerald-400">Examen Final</h2>
+                                <p class="text-[10px] uppercase font-bold text-slate-400 mt-2 tracking-widest">Objetivo: 85% para Aprobar</p>
+                            </div>
+                            <div id="quiz-container" class="bg-white p-8 rounded-[2rem] border shadow-xl flex flex-col justify-center min-h-[350px]">
+                                <button onclick="app.actions.runQuiz()" class="bg-indigo-600 text-white py-6 rounded-2xl text-xl font-bold shadow-xl active:scale-95 transition-transform">🚀 INICIAR MISIÓN</button>
+                            </div>
+                        </div>
+                    `;
+                },
+
+                report: (vp) => {
+                    vp.innerHTML = `
+                        <div class="space-y-6 fade-in">
+                            <h2 class="text-center text-xl font-bold text-slate-800">Tu Evidencia Digital</h2>
+                            
+                            <div class="chart-container">
+                                <canvas id="resultChart"></canvas>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="bg-white p-5 rounded-2xl border text-center">
+                                    <p class="text-[9px] text-slate-400 uppercase font-bold mb-1">Mejor Nota</p>
+                                    <p class="text-3xl font-bold text-indigo-600">${app.state.score}%</p>
+                                </div>
+                                <div class="bg-white p-5 rounded-2xl border text-center">
+                                    <p class="text-[9px] text-slate-400 uppercase font-bold mb-1">Píxeles</p>
+                                    <p class="text-3xl font-bold text-emerald-500">${app.state.pixels}/10</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-100 p-6 rounded-[2rem] text-center space-y-4">
+                                <p class="text-xs text-slate-500 font-medium">Este archivo demuestra tus logros en Informática.</p>
+                                <button onclick="app.actions.download()" class="w-full bg-slate-800 text-white p-4 rounded-2xl font-bold flex items-center justify-center gap-3">
+                                    <span>💾</span> DESCARGAR REPORTE .TXT
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    app.actions.renderChart();
+                }
+            },
+
+            actions: {
+                start() {
+                    const name = document.getElementById('userName').value.trim();
+                    if (name) {
+                        app.state.name = name;
+                        app.save();
+                        app.nav('home');
+                    }
+                },
+
+                setEnergy(level) {
+                    app.state.energy = level;
+                    app.save();
+                    app.nav('home');
+                },
+
+                renderHomeAction() {
+                    const area = document.getElementById('home-action');
+                    if (app.state.energy === 'cansado') {
+                        area.innerHTML = `
+                            <div class="bg-emerald-50 border-2 border-emerald-100 p-6 rounded-[2rem] space-y-4">
+                                <div class="flex items-center gap-4">
+                                    <span class="text-4xl">🧘</span>
+                                    <div>
+                                        <h4 class="font-bold text-emerald-800">Rincón de Calma</h4>
+                                        <p class="text-xs text-emerald-600">Recupera un píxel con respiración 4-4-4.</p>
+                                    </div>
+                                </div>
+                                <div id="calm-box" class="flex flex-col items-center py-4 space-y-6">
+                                    <button onclick="app.actions.startBreathing()" class="bg-emerald-500 text-white px-6 py-2 rounded-full font-bold text-sm">Empezar Ejercicio</button>
+                                </div>
+                            </div>
+                        `;
+                    } else {
+                        area.innerHTML = `
+                            <div class="bg-indigo-50 border-2 border-indigo-100 p-6 rounded-[2rem] flex items-center justify-between">
+                                <div class="flex items-center gap-4">
+                                    <span class="text-4xl">🧪</span>
+                                    <div>
+                                        <h4 class="font-bold text-indigo-800">Laboratorio Abierto</h4>
+                                        <p class="text-xs text-indigo-600">Tienes energía, ¡vamos a practicar!</p>
+                                    </div>
+                                </div>
+                                <button onclick="app.nav('learn')" class="bg-indigo-600 text-white w-12 h-12 rounded-full flex items-center justify-center shadow-lg">➔</button>
+                            </div>
+                        `;
+                    }
+                },
+
+                startBreathing() {
+                    const box = document.getElementById('calm-box');
+                    box.innerHTML = `
+                        <div id="breathe-ui" class="flex flex-col items-center space-y-8">
+                            <div id="circle" class="breath-circle">
+                                <span id="breath-text" class="text-indigo-600 font-bold uppercase text-xs">Listo</span>
+                            </div>
+                            <p id="breath-inst" class="text-[10px] text-emerald-700 font-bold tracking-widest text-center">ESPERA UN MOMENTO...</p>
+                        </div>
+                    `;
+                    
+                    let step = 0;
+                    const steps = [
+                        { text: 'Inhala', inst: 'LLENA TUS PULMONES', class: 'breath-expanding' },
+                        { text: 'Sostén', inst: 'MANTÉN EL AIRE', class: 'breath-holding' },
+                        { text: 'Exhala', inst: 'SUELTA DESPACIO', class: '' }
+                    ];
+
+                    const run = () => {
+                        const s = steps[step];
+                        const circle = document.getElementById('circle');
+                        const text = document.getElementById('breath-text');
+                        const inst = document.getElementById('breath-inst');
+                        
+                        if (!circle) return;
+
+                        circle.className = 'breath-circle ' + s.class;
+                        text.innerText = s.text;
+                        inst.innerText = s.inst;
+
+                        step = (step + 1) % 3;
+                        if (step === 0 && app.state.pixels < 10) {
+                            setTimeout(() => {
+                                app.addPixel();
+                                alert("¡Pixel ganado! Te sientes más tranquilo.");
+                                app.nav('home');
+                            }, 4000);
+                        } else {
+                            setTimeout(run, 4000);
+                        }
+                    };
+
+                    setTimeout(run, 1000);
+                },
+
+                initHwLab() {
+                    const items = [
+                        { n: 'Mouse', t: 'hw', e: '🖱️' },
+                        { n: 'Navegador', t: 'sw', e: '🌐' },
+                        { n: 'Pantalla', t: 'hw', e: '📺' },
+                        { n: 'Videojuego', t: 'sw', e: '🎮' }
+                    ];
+                    document.getElementById('hw-game').innerHTML = items.map(i => `
+                        <div class="flex items-center justify-between bg-white p-3 rounded-2xl border border-slate-100">
+                            <span class="text-sm font-medium">${i.e} ${i.n}</span>
+                            <div class="flex gap-1">
+                                <button onclick="app.actions.checkHw('${i.t}', 'hw', this)" class="text-[9px] px-3 py-1.5 rounded-lg bg-slate-50 border font-bold">Hardware</button>
+                                <button onclick="app.actions.checkHw('${i.t}', 'sw', this)" class="text-[9px] px-3 py-1.5 rounded-lg bg-slate-50 border font-bold">Software</button>
+                            </div>
+                        </div>
+                    `).join('');
+                },
+
+                checkHw(correct, chosen, btn) {
+                    if (correct === chosen) {
+                        btn.parentElement.innerHTML = '<span class="text-emerald-500 font-bold text-xs pr-2">✅ ¡Correcto!</span>';
+                        app.addPixel();
+                    } else {
+                        btn.classList.add('bg-red-500', 'text-white');
+                        setTimeout(() => btn.classList.remove('bg-red-500', 'text-white'), 500);
+                    }
+                },
+
+                testKey(key) {
+                    const info = document.getElementById('key-info');
+                    const map = {
+                        'A': 'Meñique Izquierdo', 'S': 'Anular Izquierdo', 'D': 'Corazón Izquierdo', 'F': 'Índice Izquierdo (¡con rayita!)',
+                        'J': 'Índice Derecho (¡con rayita!)', 'K': 'Corazón Derecho', 'L': 'Anular Derecho', 'Ñ': 'Meñique Derecho'
+                    };
+                    if (map[key]) {
+                        info.innerText = `Usa el dedo: ${map[key]}`;
+                        info.className = "h-10 text-center text-xs font-bold text-emerald-500 italic scale-105 transition-transform flex items-center justify-center";
+                        app.addPixel();
+                    } else {
+                        info.innerText = "Esa tecla no está en la fila guía";
+                        info.className = "h-10 text-center text-xs font-bold text-slate-400 italic flex items-center justify-center";
+                    }
+                },
+
+                runQuiz() {
+                    const questions = [
+                        { q: "¿Qué es el Hardware?", a: ["Programas", "Lo que puedo tocar", "Internet"], c: 1 },
+                        { q: "¿Qué teclas tienen una rayita para los índices?", a: ["A y Ñ", "F y J", "G y H"], c: 1 },
+                        { q: "¿Windows es un ejemplo de?", a: ["Hardware", "Software", "Lugar"], c: 1 },
+                        { q: "Para cuidar la vista usamos la regla:", a: ["10-10", "20-20-20", "Sin descanso"], c: 1 },
+                        { q: "¿Cuál es la función del Software?", a: ["Instrucciones para el HW", "Piezas de metal", "Limpiar el equipo"], c: 0 },
+                        { q: "¿En qué posición deben estar las muñecas?", a: ["Dobladas", "Rectas", "Hacia arriba"], c: 1 }
+                    ];
+                    let current = 0;
+                    let hits = 0;
+
+                    const render = () => {
+                        const q = questions[current];
+                        document.getElementById('quiz-container').innerHTML = `
+                            <div class="space-y-6 fade-in">
+                                <div class="flex justify-between text-[10px] font-bold text-slate-400 uppercase">
+                                    <span>Pase ${current+1}/6</span>
+                                    <span>Aciertos: ${hits}</span>
+                                </div>
+                                <h3 class="text-xl font-bold text-slate-800 leading-tight">${q.q}</h3>
+                                <div class="grid gap-3">
+                                    ${q.a.map((opt, i) => `<button onclick="answer(${i})" class="w-full text-left p-4 rounded-2xl border-2 border-slate-100 hover:border-indigo-500 font-medium">${opt}</button>`).join('')}
+                                </div>
+                            </div>
+                        `;
+                    };
+
+                    window.answer = (i) => {
+                        if (i === questions[current].c) hits++;
+                        current++;
+                        if (current < questions.length) render();
+                        else finish();
+                    };
+
+                    const finish = () => {
+                        const final = Math.round((hits / questions.length) * 100);
+                        app.state.attempts++;
+                        if (final > app.state.score) app.state.score = final;
+                        app.save();
+                        
+                        const success = final >= 85;
+                        document.getElementById('quiz-container').innerHTML = `
+                            <div class="text-center space-y-6 fade-in">
+                                <span class="text-6xl">${success ? '🏆' : '📚'}</span>
+                                <h3 class="text-3xl font-bold ${success ? 'text-emerald-500' : 'text-amber-500'}">${final}%</h3>
+                                <p class="text-sm text-slate-500 italic">${success ? '¡Excelente! Misión cumplida.' : 'Casi lo logras. Bit te sugiere repasar los laboratorios un momento.'}</p>
+                                ${success ? `<button onclick="app.nav('report')" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold">VER MI REPORTE</button>` : `<button onclick="app.actions.runQuiz()" class="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold">INTENTAR DE NUEVO</button>`}
+                            </div>
+                        `;
+                    };
+                    render();
+                },
+
+                renderChart() {
+                    const ctx = document.getElementById('resultChart').getContext('2d');
+                    new Chart(ctx, {
+                        type: 'radar',
+                        data: {
+                            labels: ['Hardware', 'Software', 'Mecanografía', 'Ergonomía', 'Esfuerzo'],
+                            datasets: [{
+                                data: [app.state.score, app.state.score*0.9, app.state.pixels*10, 100, app.state.pixels*10],
+                                backgroundColor: 'rgba(99, 102, 241, 0.2)',
+                                borderColor: '#6366f1',
+                                pointBackgroundColor: '#6366f1'
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: { r: { min: 0, max: 100, ticks: { display: false } } },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                },
+
+                download() {
+                    const text = `
+REPORTE DE APRENDIZAJE: MISIÓN BIT
+----------------------------------
+ESTUDIANTE: ${app.state.name}
+FECHA: ${new Date().toLocaleDateString()}
+MEJOR PUNTAJE: ${app.state.score}%
+PÍXELES LOGRADOS: ${app.state.pixels}/10
+INTENTOS DE EXAMEN: ${app.state.attempts}
+CUMPLIÓ META 85%: ${app.state.score >= 85 ? 'SÍ' : 'NO AÚN'}
+----------------------------------
+Evidencia generada automáticamente.
+                    `;
+                    const blob = new Blob([text], { type: 'text/plain' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url; a.download = `Bit_Reporte_${app.state.name}.txt`;
+                    a.click();
+                }
+            }
+        };
+
+        window.onload = () => app.init();
+    </script>
+</body>
+</html>
